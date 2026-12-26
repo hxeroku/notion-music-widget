@@ -983,16 +983,28 @@
         { title: 'kill with love', filename: 'kill with love.mp3', seed: 1033 }
       ];
 
-      let tracks = presetFiles.map((item, idx) => ({
-        id: `preset-${idx + 1}`,
-        title: item.title,
-        filename: item.filename,
-        url: `./${encodeURIComponent(item.filename)}`,
-        duration: 0,
-        seed: item.seed,
-        isLocal: false
-      }));
+      function buildCandidateUrls(filename) {
+        const nfc = `./${encodeURIComponent(filename.normalize('NFC'))}`;
+        const nfd = `./${encodeURIComponent(filename.normalize('NFD'))}`;
+        return nfc === nfd ? [nfc] : [nfc, nfd];
+      }
+
+      let tracks = presetFiles.map((item, idx) => {
+        const urls = buildCandidateUrls(item.filename);
+        return {
+          id: `preset-${idx + 1}`,
+          title: item.title,
+          filename: item.filename,
+          url: urls[0],
+          urls,
+          urlTryIndex: 0,
+          duration: 0,
+          seed: item.seed,
+          isLocal: false
+        };
+      });
       let currentIndex = -1;
+      let loadedTrackId = null;
       let isPlaying = false;
       let currentTime = 0;
       let waveData = [];
@@ -1145,6 +1157,7 @@
         if (tracks.length === 0) {
           audioEl.pause();
           audioEl.removeAttribute('src');
+          loadedTrackId = null;
           currentIndex = -1;
           currentTime = 0;
           isPlaying = false;
@@ -1163,6 +1176,41 @@
         }
       }
 
+      function loadTrackSource(track) {
+        audioEl.src = track.url;
+        audioEl.load();
+        loadedTrackId = track.id;
+      }
+
+      function tryFallbackUrl(track, shouldResumePlay) {
+        if (!track || track.isLocal || !track.urls || track.urlTryIndex + 1 >= track.urls.length) {
+          return false;
+        }
+        track.urlTryIndex += 1;
+        track.url = track.urls[track.urlTryIndex];
+        loadTrackSource(track);
+        if (shouldResumePlay) {
+          audioEl.play().catch(() => {
+            isPlaying = false;
+            updateScreenUI();
+            showToast('LOAD FAILED');
+          });
+        }
+        return true;
+      }
+
+      audioEl.addEventListener('error', () => {
+        const track = getCurrentTrack();
+        if (!track) return;
+        if (!tryFallbackUrl(track, isPlaying)) {
+          if (isPlaying) {
+            isPlaying = false;
+            updateScreenUI();
+            showToast('FILE NOT FOUND');
+          }
+        }
+      });
+
       function selectTrack(idx, autoPlay = false) {
         if (tracks.length === 0) return;
         audioEl.pause();
@@ -1170,8 +1218,7 @@
         const track = tracks[currentIndex];
         currentTime = 0;
         waveData = generateWave(track.seed || (idx + 1) * 77);
-        audioEl.src = track.url;
-        audioEl.load();
+        loadTrackSource(track);
 
         updateScreenUI();
         renderPlaylist();
@@ -1191,15 +1238,18 @@
           showToast('ADD MP3 FIRST');
           return;
         }
-        if (!audioEl.src || audioEl.src !== track.url) {
-          audioEl.src = track.url;
+        // Only load source when switching to a different track so pause->play resumes!
+        if (loadedTrackId !== track.id) {
+          loadTrackSource(track);
         }
         isPlaying = true;
         updateScreenUI();
         audioEl.play().catch(() => {
-          isPlaying = false;
-          updateScreenUI();
-          showToast('PRESS PLAY AGAIN');
+          if (!tryFallbackUrl(track, true)) {
+            isPlaying = false;
+            updateScreenUI();
+            showToast('PRESS PLAY AGAIN');
+          }
         });
       }
 
@@ -1353,6 +1403,8 @@
             duration: 0,
             seed: Math.floor(Math.random() * 9000) + 100,
             url,
+            urls: [url],
+            urlTryIndex: 0,
             isLocal: true
           };
           const probe = new Audio(url);
@@ -1498,17 +1550,27 @@
       function probePresetDurations() {
         tracks.forEach(track => {
           if (track.duration > 0 || track.isLocal) return;
+          const candidates = track.urls && track.urls.length ? track.urls : [track.url];
+          let tryIdx = 0;
           const probe = new Audio();
           probe.preload = 'metadata';
-          probe.src = track.url;
           probe.addEventListener('loadedmetadata', () => {
             if (Number.isFinite(probe.duration) && probe.duration > 0) {
               track.duration = Math.floor(probe.duration);
+              track.url = candidates[tryIdx];
+              track.urlTryIndex = tryIdx;
               renderPlaylist();
               const cur = getCurrentTrack();
               if (cur && cur.id === track.id) updateScreenUI();
             }
           });
+          probe.addEventListener('error', () => {
+            if (tryIdx + 1 < candidates.length) {
+              tryIdx += 1;
+              probe.src = candidates[tryIdx];
+            }
+          });
+          probe.src = candidates[0];
         });
       }
 

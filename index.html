@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pixel SatPhone Music Widget</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --px-outline: #090a0c;
+      --body-main: #1d2024;
+      --body-dark: #141619;
+      --body-hi: #343941;
+      --body-hi2: #282c33;
+      --antenna-main: #17191d;
+      --antenna-hi: #31363f;
+      --antenna-dark: #0e1013;
+      --bezel: #111316;
+      --lcd-bg: #1e2324;
+      --lcd-bar-bg: #171b1c;
+      --lcd-text: #dce7de;
+      --lcd-muted: #8a9b90;
+      --lcd-dim: #4c5a52;
+      --lcd-accent: #78f26a;
+      --lcd-accent-dark: #214620;
+      --btn-green: #8ae838;
+      --btn-green-hi: #b5ff6c;
+      --btn-red: #f0386b;
+      --btn-red-hi: #ff6e96;
+      --led-off: #6e4816;
+      --led-on: #ff9d2e;
+      --font-pixel: 'Silkscreen', 'Galmuri11', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Courier New', monospace;
+      --font-lcd: 'VT323', 'Galmuri9', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Courier New', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background: transparent !important;
+      font-family: var(--font-pixel);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      image-rendering: pixelated;
+      -webkit-font-smoothing: none;
+      overflow-x: hidden;
+    }
+
+    /* Whole Satellite Phone Assembly */
+    .satphone-scene {
+      position: relative;
+      display: inline-flex;
+      align-items: flex-start;
+      user-select: none;
+      transform-origin: center center;
+    }
+
+    .satphone-scene.drag-over .lcd-screen::after {
+      content: 'DROP MP3 / WAV';
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 22, 18, 0.92);
+      border: 2px dashed var(--lcd-accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      color: var(--lcd-accent);
+      z-index: 20;
+      letter-spacing: 0.04em;
+    }
+
+    /* Left Scalloped Rubber Grip Notches */
+    .left-grips {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      margin-top: 48px;
+      margin-right: -2px;
+      z-index: 1;
+    }
+
+    .grip-bump {
+      width: 6px;
+      height: 20px;
+      background: var(--body-dark);
+      border-top: 2px solid var(--body-hi);
+      border-left: 2px solid var(--px-outline);
+      border-bottom: 2px solid var(--px-outline);
+      box-shadow: -2px 2px 0 rgba(0, 0, 0, 0.35);
+    }
+
+    /* Main Handset Body (Pixel-Art Stepped Frame) */
+    .phone-body {
+      position: relative;
+      width: 244px;
+      background: var(--body-main);
+      padding: 28px 14px 34px;
+      border: 4px solid var(--px-outline);
+      box-shadow:
+        /* pixel corner bevels */
+        inset 3px 3px 0 0 var(--body-hi),
+        inset -3px -3px 0 0 var(--body-dark),
+        /* outer crisp stepped drop silhouette */
+        0 -4px 0 -2px var(--px-outline),
+        0 4px 0 -2px var(--px-outline),
+        /* subtle soft floating shadow on transparent Notion bg */
+        8px 10px 0 0 rgba(0, 0, 0, 0.16);
+      z-index: 3;
+    }
+
+    /* Top speaker pixel grille */
+    .earpiece-row {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .earpiece {
+      width: 44px;
+      height: 6px;
+      background: var(--px-outline);
+      box-shadow:
+        inset 0 2px 0 #050506,
+        0 2px 0 var(--body-hi2);
+      position: relative;
+    }
+
+    .earpiece::before {
+      content: '';
+      position: absolute;
+      inset: 2px 4px;
+      background: repeating-linear-gradient(
+        90deg,
+        #050506 0 4px,
+        #23262c 4px 6px
+      );
+    }
+
+    /* Screen Bezel */
+    .screen-bezel {
+      background: var(--bezel);
+      border: 3px solid var(--px-outline);
+      padding: 7px 8px 9px;
+      box-shadow:
+        inset 2px 2px 0 #2a2e35,
+        inset -2px -2px 0 #08090b;
+    }
+
+    /* Top Indicator Dots (Orange LED + Signal Icon + Sensor) */
+    .indicator-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      padding-left: 2px;
+      height: 10px;
+    }
+
+    .led-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--led-off);
+      border: 1px solid #090a0c;
+      transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .led-dot.playing {
+      background: var(--led-on);
+      box-shadow: 0 0 0 2px rgba(255, 157, 46, 0.28);
+      animation: ledPulse 1.2s steps(2, end) infinite;
+    }
+
+    @keyframes ledPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    .bezel-sat-icon {
+      width: 8px;
+      height: 8px;
+      display: inline-block;
+      background: #2f343c;
+      clip-path: polygon(100% 0, 0 55%, 45% 60%, 50% 100%);
+    }
+
+    .bezel-sensor {
+      width: 9px;
+      height: 9px;
+      background: #23272e;
+      border: 1px solid #090a0c;
+    }
+
+    /* Retro Pixel LCD Screen */
+    .lcd-screen {
+      position: relative;
+      background: var(--lcd-bg);
+      border: 3px solid #08090b;
+      height: 204px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: var(--lcd-text);
+      font-family: var(--font-lcd);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+    }
+
+    /* Subtle pixel scanlines */
+    .lcd-screen::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.14) 0 1px,
+        transparent 1px 3px
+      );
+      z-index: 5;
+    }
+
+    /* LCD Status Bar */
+    .lcd-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 6px 3px;
+      background: var(--lcd-bar-bg);
+      border-bottom: 2px solid #101314;
+      font-size: 13px;
+      line-height: 1;
+      letter-spacing: 0.02em;
+      z-index: 2;
+    }
+
+    .lcd-status-left {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .signal-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 1px;
+      height: 9px;
+    }
+
+    .signal-bars span {
+      width: 2px;
+      background: var(--lcd-muted);
+      display: block;
+    }
+
+    .signal-bars span.on {
+      background: var(--lcd-accent);
+    }
+
+    .lcd-status-right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .battery-icon {
+      width: 14px;
+      height: 8px;
+      border: 1px solid var(--lcd-text);
+      padding: 1px;
+      position: relative;
+      display: flex;
+      gap: 1px;
+    }
+
+    .battery-icon::after {
+      content: '';
+      position: absolute;
+      right: -3px;
+      top: 1px;
+      width: 2px;
+      height: 4px;
+      background: var(--lcd-text);
+    }
+
+    .battery-icon span {
+      flex: 1;
+      background: var(--lcd-accent);
+    }
+
+    /* Now Playing Title Strip */
+    .lcd-now {
+      padding: 5px 6px 3px;
+      z-index: 2;
+    }
+
+    .lcd-track-title {
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      line-height: 1.25;
+      color: var(--lcd-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lcd-track-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--lcd-muted);
+      margin-top: 1px;
+      line-height: 1;
+    }
+
+    /* Pixel Waveform */
+    .lcd-wave-wrap {
+      position: relative;
+      height: 42px;
+      margin: 2px 6px 4px;
+      background: #141819;
+      border: 2px solid #0e1112;
+      cursor: pointer;
+      touch-action: none;
+      z-index: 2;
+      flex-shrink: 0;
+    }
+
+    .lcd-wave-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Playlist inside LCD */
+    .lcd-playlist {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 2px 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 2;
+      scrollbar-width: thin;
+      scrollbar-color: #46544c transparent;
+    }
+
+    .lcd-playlist::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .lcd-playlist::-webkit-scrollbar-thumb {
+      background: #46544c;
+    }
+
+    .lcd-empty-btn {
+      width: 100%;
+      background: #151a1b;
+      border: 1px dashed var(--lcd-muted);
+      color: var(--lcd-text);
+      font-family: var(--font-lcd);
+      font-size: 14px;
+      padding: 8px 6px;
+      text-align: center;
+      cursor: pointer;
+      line-height: 1.2;
+      transition: border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .lcd-empty-btn:hover {
+      border-color: var(--lcd-accent);
+      color: var(--lcd-accent);
+    }
+
+    .lcd-track-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      background: transparent;
+    }
+
+    .lcd-track-row.active {
+      background: var(--lcd-accent-dark);
+      outline: 1px solid var(--lcd-accent);
+    }
+
+    .lcd-track-btn {
+      border: none;
+      background: transparent;
+      color: var(--lcd-muted);
+      font-family: var(--font-lcd);
+      font-size: 14px;
+      padding: 2px 4px;
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 3px;
+      text-align: left;
+      cursor: pointer;
+      width: 100%;
+      line-height: 1.2;
+    }
+
+    .lcd-track-btn:hover {
+      color: var(--lcd-text);
+    }
+
+    .lcd-track-row.active .lcd-track-btn {
+      color: #e8ffea;
+    }
+
+    .lcd-track-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lcd-track-dur {
+      font-size: 12px;
+      opacity: 0.85;
+      padding-left: 2px;
+    }
+
+    .lcd-del-btn {
+      border: none;
+      background: transparent;
+      color: var(--lcd-dim);
+      font-family: var(--font-lcd);
+      font-size: 14px;
+      padding: 0 4px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .lcd-del-btn:hover {
+      color: var(--btn-red-hi);
+    }
+
+    /* Bottom Soft-Key Labels inside LCD */
+    .lcd-softkeys {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 3px 6px;
+      background: var(--lcd-bar-bg);
+      border-top: 2px solid #101314;
+      font-size: 12px;
+      color: var(--lcd-muted);
+      line-height: 1;
+      z-index: 2;
+    }
+
+    .lcd-add-inline {
+      border: none;
+      background: transparent;
+      color: var(--lcd-accent);
+      font-family: var(--font-lcd);
+      font-size: 13px;
+      cursor: pointer;
+      padding: 0 2px;
+      line-height: 1;
+    }
+
+    .lcd-add-inline:hover {
+      text-decoration: underline;
+    }
+
+    /* Control Cluster (4 Active Buttons + Pixel D-Pad) */
+    .control-cluster {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 78px 1fr;
+      gap: 6px;
+      align-items: stretch;
+    }
+
+    .side-btn-col {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .hw-btn {
+      position: relative;
+      height: 32px;
+      background: #202328;
+      border: 3px solid var(--px-outline);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      box-shadow:
+        inset 2px 2px 0 #383d46,
+        inset -2px -2px 0 #101215;
+      transition: transform 0.06s steps(1, end), box-shadow 0.06s steps(1, end);
+    }
+
+    .hw-btn:active {
+      transform: translateY(2px);
+      box-shadow:
+        inset 2px 2px 0 #101215,
+        inset -2px -2px 0 #2b3038;
+    }
+
+    .hw-btn:focus-visible {
+      outline: 2px solid var(--lcd-accent);
+      outline-offset: 1px;
+    }
+
+    /* White top bar on PREV / NEXT buttons */
+    .hw-bar-white {
+      width: 24px;
+      height: 4px;
+      background: #e9edf0;
+      box-shadow: 0 1px 0 #090a0c;
+    }
+
+    .hw-btn-sub {
+      font-family: var(--font-pixel);
+      font-size: 7px;
+      color: #9ba3ad;
+      margin-top: 3px;
+      letter-spacing: 0.04em;
+      line-height: 1;
+    }
+
+    /* Green PLAY bar button */
+    .hw-btn.btn-play .hw-bar-green {
+      width: 28px;
+      height: 5px;
+      background: var(--btn-green);
+      box-shadow: 0 1px 0 #090a0c;
+    }
+
+    .hw-btn.btn-play.is-active {
+      background: #1d2b1d;
+      box-shadow:
+        inset 2px 2px 0 #3a5c32,
+        inset -2px -2px 0 #0e140e;
+    }
+
+    .hw-btn.btn-play.is-active .hw-bar-green {
+      background: var(--btn-green-hi);
+      box-shadow: 0 0 6px rgba(138, 232, 56, 0.7);
+    }
+
+    .hw-btn.btn-play:hover .hw-bar-green {
+      background: var(--btn-green-hi);
+    }
+
+    /* Red PAUSE power/hang-up button */
+    .hw-btn.btn-pause .hw-icon-red {
+      width: 14px;
+      height: 12px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hw-btn.btn-pause .hw-bar-red {
+      width: 28px;
+      height: 5px;
+      background: var(--btn-red);
+      box-shadow: 0 1px 0 #090a0c;
+      margin-top: 3px;
+    }
+
+    .hw-btn.btn-pause .hw-power-glyph {
+      width: 10px;
+      height: 10px;
+      border: 2px solid var(--btn-red);
+      position: relative;
+    }
+
+    .hw-btn.btn-pause .hw-power-glyph::before {
+      content: '';
+      position: absolute;
+      top: -3px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 2px;
+      height: 6px;
+      background: var(--btn-red);
+      box-shadow: -2px 0 0 #202328, 2px 0 0 #202328;
+    }
+
+    .hw-btn.btn-pause:hover .hw-bar-red {
+      background: var(--btn-red-hi);
+    }
+
+    .hw-btn.btn-pause:hover .hw-power-glyph,
+    .hw-btn.btn-pause:hover .hw-power-glyph::before {
+      border-color: var(--btn-red-hi);
+      background-color: var(--btn-red-hi);
+    }
+
+    .hw-btn.btn-pause:hover .hw-power-glyph {
+      background: transparent;
+    }
+
+    /* Central Pixel D-Pad (Decorative) */
+    .dpad {
+      height: 69px;
+      background: #23272c;
+      border: 3px solid var(--px-outline);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        inset 4px 4px 0 #3f4550,
+        inset -4px -4px 0 #111316;
+      pointer-events: none;
+    }
+
+    .dpad-inner {
+      width: 28px;
+      height: 28px;
+      background: #1b1e22;
+      border: 3px solid var(--px-outline);
+      box-shadow:
+        inset 2px 2px 0 #323740,
+        inset -2px -2px 0 #0d0f11;
+    }
+
+    /* Number Keypad (Strictly Disabled / Non-Clickable) */
+    .keypad {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .num-key {
+      height: 33px;
+      background: #202328;
+      border: 3px solid var(--px-outline);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        inset 2px 2px 0 #363b44,
+        inset -2px -2px 0 #101215;
+      color: #d6dce2;
+      line-height: 1;
+    }
+
+    .num-main {
+      font-family: var(--font-pixel);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .num-sub {
+      font-family: var(--font-lcd);
+      font-size: 10px;
+      color: #939ca6;
+      margin-top: 1px;
+      letter-spacing: 0.04em;
+      line-height: 1;
+    }
+
+    /* Bottom Mic Slot */
+    .mic-slot {
+      width: 14px;
+      height: 4px;
+      background: var(--px-outline);
+      margin: 20px auto 0;
+    }
+
+    /* Right-side Chunky Pixel Antenna (Inmarsat IsatPhone 2) - Fidget Clicker */
+    .antenna-assembly {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      margin-top: 16px;
+      margin-left: -4px;
+      z-index: 2;
+      background: transparent;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .antenna-assembly:focus-visible .antenna-pillar {
+      outline: 2px solid var(--lcd-accent);
+      outline-offset: 2px;
+    }
+
+    /* Angled shoulder joining phone body to antenna */
+    .antenna-neck {
+      width: 48px;
+      height: 76px;
+      background: var(--antenna-dark);
+      border-top: 4px solid var(--px-outline);
+      border-right: 4px solid var(--px-outline);
+      box-shadow:
+        inset -3px 3px 0 #262a31,
+        6px 10px 0 rgba(0, 0, 0, 0.14);
+      clip-path: polygon(0 0, 32% 0, 100% 58%, 100% 100%, 0 100%);
+    }
+
+    .antenna-clicker-part {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      margin-top: -12px;
+      transition: transform 0.05s steps(1, end);
+      transform-origin: center top;
+    }
+
+    .antenna-assembly:hover .antenna-pillar {
+      background: #1c1f24;
+    }
+
+    .antenna-assembly.is-pressed .antenna-clicker-part,
+    .antenna-assembly:active .antenna-clicker-part {
+      transform: translate(3px, 4px);
+    }
+
+    .antenna-assembly.is-pressed .antenna-pillar,
+    .antenna-assembly:active .antenna-pillar {
+      box-shadow:
+        inset 6px 0 0 #1f2228,
+        inset 12px 0 0 #262b33,
+        inset -8px 0 0 #0a0b0d,
+        inset 0 8px 0 #1d2026,
+        inset 0 -10px 0 #08090b,
+        4px 5px 0 rgba(0, 0, 0, 0.22);
+    }
+
+    /* Thick vertical cylindrical antenna pixel block */
+    .antenna-pillar {
+      width: 56px;
+      height: 392px;
+      background: var(--antenna-main);
+      border: 4px solid var(--px-outline);
+      border-left: 3px solid var(--px-outline);
+      position: relative;
+      box-shadow:
+        inset 6px 0 0 #272b32,
+        inset 12px 0 0 var(--antenna-hi),
+        inset -8px 0 0 var(--antenna-dark),
+        inset 0 8px 0 #2a2f37,
+        inset 0 -10px 0 #0c0d10,
+        8px 10px 0 rgba(0, 0, 0, 0.16);
+    }
+
+    /* Subtle stepped pixel round cap at bottom of antenna */
+    .antenna-cap-bottom {
+      width: 44px;
+      height: 6px;
+      margin-left: 6px;
+      background: var(--antenna-dark);
+      border-left: 4px solid var(--px-outline);
+      border-right: 4px solid var(--px-outline);
+      border-bottom: 4px solid var(--px-outline);
+      box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.14);
+    }
+
+    /* Floating pixel click pop badge */
+    .click-pop {
+      position: absolute;
+      right: -6px;
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      color: #ffffff;
+      background: #090a0c;
+      border: 2px solid #78f26a;
+      padding: 2px 5px;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 25;
+      animation: clickFloat 0.48s steps(6, end) forwards;
+    }
+
+    @keyframes clickFloat {
+      0% { opacity: 1; transform: translate(0, 0); }
+      100% { opacity: 0; transform: translate(12px, -22px); }
+    }
+
+    /* Minimal toast inside screen */
+    .lcd-toast {
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      bottom: 22px;
+      background: #0d120f;
+      border: 1px solid var(--lcd-accent);
+      color: var(--lcd-accent);
+      font-family: var(--font-lcd);
+      font-size: 13px;
+      text-align: center;
+      padding: 2px 4px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 12;
+    }
+
+    .lcd-toast.show {
+      opacity: 1;
+    }
+
+    @media (max-width: 380px) {
+      .satphone-scene {
+        transform: scale(0.86);
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="satphone-scene" id="phoneScene" aria-label="Pixel Satellite Phone Music Player">
+    <!-- Left Rubber Grip Notches -->
+    <div class="left-grips" aria-hidden="true">
+      <div class="grip-bump"></div>
+      <div class="grip-bump"></div>
+      <div class="grip-bump"></div>
+      <div class="grip-bump"></div>
+      <div class="grip-bump"></div>
+      <div class="grip-bump"></div>
+      <div class="grip-bump"></div>
+      <div class="grip-bump"></div>
+      <div class="grip-bump"></div>
+      <div class="grip-bump"></div>
+    </div>
+
+    <!-- Main Phone Body -->
+    <section class="phone-body">
+      <div class="earpiece-row" aria-hidden="true">
+        <div class="earpiece"></div>
+      </div>
+
+      <div class="screen-bezel">
+        <!-- LED Indicators -->
+        <div class="indicator-row" aria-hidden="true">
+          <span class="led-dot" id="ledDot"></span>
+          <span class="bezel-sat-icon"></span>
+          <span class="bezel-sensor"></span>
+        </div>
+
+        <!-- LCD Display -->
+        <div class="lcd-screen" id="lcdScreen">
+          <div class="lcd-status">
+            <div class="lcd-status-left">
+              <div class="signal-bars" id="signalBars" aria-hidden="true">
+                <span class="on" style="height:3px"></span>
+                <span class="on" style="height:5px"></span>
+                <span class="on" style="height:7px"></span>
+                <span id="sig4" style="height:9px"></span>
+              </div>
+              <span>IsatMP3</span>
+            </div>
+            <div class="lcd-status-right">
+              <span id="lcdClock">00:00</span>
+              <span class="battery-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+            </div>
+          </div>
+
+          <div class="lcd-now">
+            <div class="lcd-track-title" id="trackTitle">READY_</div>
+            <div class="lcd-track-meta">
+              <span id="statusText">STANDBY</span>
+              <span id="timeCounter">0:00 / 0:00</span>
+            </div>
+          </div>
+
+          <!-- Music Waveform -->
+          <div class="lcd-wave-wrap" id="waveWrap" role="slider" aria-label="재생 위치" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+            <canvas id="waveCanvas"></canvas>
+          </div>
+
+          <!-- Playlist -->
+          <div class="lcd-playlist" id="playlistEl" role="list" aria-label="재생 목록"></div>
+
+          <div class="lcd-toast" id="lcdToast" role="status" aria-live="polite"></div>
+
+          <div class="lcd-softkeys">
+            <span>PREV</span>
+            <button type="button" class="lcd-add-inline" id="addInlineBtn" title="MP3 / WAV 추가">+ADD</button>
+            <span>NEXT</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Requested Hardware Buttons + D-pad -->
+      <div class="control-cluster">
+        <div class="side-btn-col">
+          <!-- Green Top = Previous Track -->
+          <button type="button" class="hw-btn" id="prevBtn" title="이전 곡" aria-label="이전 곡">
+            <span class="hw-bar-white"></span>
+            <span class="hw-btn-sub">PREV</span>
+          </button>
+          <!-- Green Call = Play -->
+          <button type="button" class="hw-btn btn-play" id="playBtn" title="재생" aria-label="재생">
+            <span class="hw-bar-green"></span>
+          </button>
+        </div>
+
+        <!-- Central Decorative Pixel D-pad -->
+        <div class="dpad" aria-hidden="true">
+          <div class="dpad-inner"></div>
+        </div>
+
+        <div class="side-btn-col">
+          <!-- Red Top = Next Track -->
+          <button type="button" class="hw-btn" id="nextBtn" title="다음 곡" aria-label="다음 곡">
+            <span class="hw-bar-white"></span>
+            <span class="hw-btn-sub">NEXT</span>
+          </button>
+          <!-- Red Hangup = Pause -->
+          <button type="button" class="hw-btn btn-pause" id="pauseBtn" title="일시정지" aria-label="일시정지">
+            <span class="hw-power-glyph"></span>
+            <span class="hw-bar-red"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Disabled Number Keypad -->
+      <div class="keypad" aria-hidden="true">
+        <div class="num-key"><span class="num-main">1</span><span class="num-sub">o_o</span></div>
+        <div class="num-key"><span class="num-main">2</span><span class="num-sub">abc</span></div>
+        <div class="num-key"><span class="num-main">3</span><span class="num-sub">def</span></div>
+        <div class="num-key"><span class="num-main">4</span><span class="num-sub">ghi</span></div>
+        <div class="num-key"><span class="num-main">5</span><span class="num-sub">jkl</span></div>
+        <div class="num-key"><span class="num-main">6</span><span class="num-sub">mno</span></div>
+        <div class="num-key"><span class="num-main">7</span><span class="num-sub">pqrs</span></div>
+        <div class="num-key"><span class="num-main">8</span><span class="num-sub">tuv</span></div>
+        <div class="num-key"><span class="num-main">9</span><span class="num-sub">wxyz</span></div>
+        <div class="num-key"><span class="num-main">*</span><span class="num-sub">&nbsp;</span></div>
+        <div class="num-key"><span class="num-main">0</span><span class="num-sub">+</span></div>
+        <div class="num-key"><span class="num-main">#</span><span class="num-sub">a/A</span></div>
+      </div>
+
+      <div class="mic-slot" aria-hidden="true"></div>
+    </section>
+
+    <!-- Right-side Thick Pixel Antenna (Fidget Clicker) -->
+    <button type="button" class="antenna-assembly" id="antennaClicker" title="딸깍!" aria-label="안테나 클릭커">
+      <div class="antenna-neck" aria-hidden="true"></div>
+      <div class="antenna-clicker-part" aria-hidden="true">
+        <div class="antenna-pillar"></div>
+        <div class="antenna-cap-bottom"></div>
+      </div>
+    </button>
+  </main>
+
+  <input type="file" id="audioInput" accept="audio/*" multiple hidden />
+
+  <script>
+    (() => {
+      // Preloaded songs uploaded to the GitHub repository (same folder as index.html)
+      const presetFiles = [
+        { title: '사상범', filename: '사상범.mp3', seed: 101 },
+        { title: '살', filename: '살.mp3', seed: 211 },
+        { title: '스트로베리 쇼트케이크', filename: '스트로베리 쇼트케이크.mp3', seed: 307 },
+        { title: '어떤 종말', filename: '어떤 종말.mp3', seed: 409 },
+        { title: '창세기', filename: '창세기.mp3', seed: 521 },
+        { title: '서울', filename: '서울.mp3', seed: 613 },
+        { title: '혜야', filename: '혜야.mp3', seed: 727 },
+        { title: 'Hong Kong', filename: 'Hong Kong.mp3', seed: 829 },
+        { title: '1999', filename: '1999.mp3', seed: 941 },
+        { title: 'kill with love', filename: 'kill with love.mp3', seed: 1033 }
+      ];
+
+      let tracks = presetFiles.map((item, idx) => ({
+        id: `preset-${idx + 1}`,
+        title: item.title,
+        filename: item.filename,
+        url: `./${encodeURIComponent(item.filename)}`,
+        duration: 0,
+        seed: item.seed,
+        isLocal: false
+      }));
+      let currentIndex = -1;
+      let isPlaying = false;
+      let currentTime = 0;
+      let waveData = [];
+      let isDraggingWave = false;
+
+      const audioEl = new Audio();
+      audioEl.crossOrigin = 'anonymous';
+      audioEl.volume = 0.85;
+
+      const phoneScene = document.getElementById('phoneScene');
+      const ledDot = document.getElementById('ledDot');
+      const sig4 = document.getElementById('sig4');
+      const lcdClock = document.getElementById('lcdClock');
+      const trackTitle = document.getElementById('trackTitle');
+      const statusText = document.getElementById('statusText');
+      const timeCounter = document.getElementById('timeCounter');
+      const waveWrap = document.getElementById('waveWrap');
+      const waveCanvas = document.getElementById('waveCanvas');
+      const playlistEl = document.getElementById('playlistEl');
+      const lcdToast = document.getElementById('lcdToast');
+      const addInlineBtn = document.getElementById('addInlineBtn');
+      const prevBtn = document.getElementById('prevBtn');
+      const playBtn = document.getElementById('playBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const audioInput = document.getElementById('audioInput');
+      const ctx = waveCanvas.getContext('2d');
+
+      function getCurrentTrack() {
+        return currentIndex >= 0 && currentIndex < tracks.length ? tracks[currentIndex] : null;
+      }
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
+        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      function updateClock() {
+        const now = new Date();
+        lcdClock.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      }
+      updateClock();
+      setInterval(updateClock, 15000);
+
+      function showToast(msg) {
+        lcdToast.textContent = msg;
+        lcdToast.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => lcdToast.classList.remove('show'), 1800);
+      }
+
+      function seededRandom(seed) {
+        let x = seed % 2147483647;
+        if (x <= 0) x += 2147483646;
+        return () => {
+          x = (x * 16807) % 2147483647;
+          return (x - 1) / 2147483646;
+        };
+      }
+
+      function generateWave(seed, count = 44) {
+        const rand = seededRandom(seed);
+        const arr = [];
+        for (let i = 0; i < count; i++) {
+          const p = i / (count - 1);
+          const env = Math.sin(p * Math.PI) * 0.6 + 0.4;
+          arr.push(Math.max(0.14, Math.min(0.95, env * (0.3 + rand() * 0.7))));
+        }
+        return arr;
+      }
+
+      function generateIdleWave(count = 44) {
+        return Array.from({ length: count }, (_, i) => {
+          const p = i / (count - 1);
+          return 0.14 + 0.12 * Math.abs(Math.sin(p * Math.PI * 5));
+        });
+      }
+
+      function updateScreenUI() {
+        const track = getCurrentTrack();
+        ledDot.classList.toggle('playing', isPlaying);
+        sig4.classList.toggle('on', isPlaying);
+        playBtn.classList.toggle('is-active', isPlaying);
+
+        if (!track) {
+          trackTitle.textContent = 'READY_';
+          statusText.textContent = 'NO SIGNAL';
+          timeCounter.textContent = '0:00 / 0:00';
+          waveWrap.setAttribute('aria-valuenow', '0');
+          return;
+        }
+
+        trackTitle.textContent = track.title;
+        statusText.textContent = isPlaying ? 'PLAYING' : 'PAUSED';
+        timeCounter.textContent = `${formatTime(currentTime)} / ${formatTime(track.duration)}`;
+        const pct = track.duration > 0 ? Math.round((currentTime / track.duration) * 100) : 0;
+        waveWrap.setAttribute('aria-valuenow', String(pct));
+      }
+
+      function renderPlaylist() {
+        playlistEl.innerHTML = '';
+
+        if (tracks.length === 0) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'lcd-empty-btn';
+          btn.innerHTML = '+ ADD MP3 / WAV<br/><span style="color:#8a9b90;font-size:12px;">or drop files here</span>';
+          btn.addEventListener('click', () => audioInput.click());
+          playlistEl.appendChild(btn);
+          return;
+        }
+
+        tracks.forEach((track, idx) => {
+          const row = document.createElement('div');
+          row.className = 'lcd-track-row' + (idx === currentIndex ? ' active' : '');
+          row.setAttribute('role', 'listitem');
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'lcd-track-btn';
+          btn.innerHTML = `<span>${String(idx + 1).padStart(2, '0')}</span><span class="lcd-track-name"></span><span class="lcd-track-dur">${formatTime(track.duration)}</span>`;
+          btn.querySelector('.lcd-track-name').textContent = track.title;
+          btn.addEventListener('click', () => selectTrack(idx, true));
+
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'lcd-del-btn';
+          del.textContent = '×';
+          del.title = '삭제';
+          del.setAttribute('aria-label', `${track.title} 삭제`);
+          del.addEventListener('click', e => {
+            e.stopPropagation();
+            removeTrack(idx);
+          });
+
+          row.appendChild(btn);
+          row.appendChild(del);
+          playlistEl.appendChild(row);
+        });
+      }
+
+      function removeTrack(idx) {
+        const removed = tracks[idx];
+        if (!removed) return;
+        if (removed.isLocal && removed.url) {
+          URL.revokeObjectURL(removed.url);
+        }
+        tracks.splice(idx, 1);
+
+        if (tracks.length === 0) {
+          audioEl.pause();
+          audioEl.removeAttribute('src');
+          currentIndex = -1;
+          currentTime = 0;
+          isPlaying = false;
+          waveData = generateIdleWave();
+          updateScreenUI();
+          renderPlaylist();
+          return;
+        }
+
+        if (idx === currentIndex) {
+          selectTrack(Math.min(idx, tracks.length - 1), isPlaying);
+        } else {
+          if (idx < currentIndex) currentIndex--;
+          updateScreenUI();
+          renderPlaylist();
+        }
+      }
+
+      function selectTrack(idx, autoPlay = false) {
+        if (tracks.length === 0) return;
+        audioEl.pause();
+        currentIndex = (idx + tracks.length) % tracks.length;
+        const track = tracks[currentIndex];
+        currentTime = 0;
+        waveData = generateWave(track.seed || (idx + 1) * 77);
+        audioEl.src = track.url;
+        audioEl.load();
+
+        updateScreenUI();
+        renderPlaylist();
+
+        if (autoPlay) {
+          playTrack();
+        } else {
+          isPlaying = false;
+          updateScreenUI();
+        }
+      }
+
+      function playTrack() {
+        const track = getCurrentTrack();
+        if (!track) {
+          audioInput.click();
+          showToast('ADD MP3 FIRST');
+          return;
+        }
+        if (!audioEl.src || audioEl.src !== track.url) {
+          audioEl.src = track.url;
+        }
+        isPlaying = true;
+        updateScreenUI();
+        audioEl.play().catch(() => {
+          isPlaying = false;
+          updateScreenUI();
+          showToast('PRESS PLAY AGAIN');
+        });
+      }
+
+      function pauseTrack() {
+        if (!isPlaying && !getCurrentTrack()) return;
+        isPlaying = false;
+        audioEl.pause();
+        updateScreenUI();
+      }
+
+      function seekToRatio(ratio) {
+        const track = getCurrentTrack();
+        if (!track || !track.duration) return;
+        const clamped = Math.max(0, Math.min(1, ratio));
+        currentTime = clamped * track.duration;
+        if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+          audioEl.currentTime = clamped * audioEl.duration;
+        }
+        updateScreenUI();
+      }
+
+      // Pixelated Waveform Renderer
+      function resizeWave() {
+        const rect = waveWrap.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        waveCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        waveCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function drawWave(now) {
+        const rect = waveWrap.getBoundingClientRect();
+        const w = rect.width;
+        const h = rect.height;
+        if (w <= 0 || h <= 0) return;
+
+        ctx.clearRect(0, 0, w, h);
+        const track = getCurrentTrack();
+        const progress = track && track.duration > 0 ? Math.min(1, currentTime / track.duration) : 0;
+        const count = waveData.length;
+        const step = w / count;
+        const barW = Math.max(2, Math.floor(step - 1));
+        const midY = Math.floor(h / 2);
+
+        for (let i = 0; i < count; i++) {
+          const r = i / (count - 1);
+          let amp = waveData[i];
+          if (isPlaying && track) {
+            amp = Math.max(0.14, Math.min(0.95, amp + Math.sin(now * 0.008 + i * 0.5) * 0.16));
+          }
+          // Snap bar height to 2px pixel steps for authentic pixel art feel
+          const rawH = Math.max(4, amp * (h - 6));
+          const barH = Math.round(rawH / 2) * 2;
+          const x = Math.floor(i * step);
+          const y = Math.floor(midY - barH / 2);
+
+          if (track && r <= progress) {
+            ctx.fillStyle = '#78f26a';
+          } else {
+            ctx.fillStyle = track ? '#4c5a52' : '#313d37';
+          }
+          ctx.fillRect(x, y, barW, barH);
+        }
+      }
+
+      function animate(now) {
+        const track = getCurrentTrack();
+        if (isPlaying && track && Number.isFinite(audioEl.currentTime)) {
+          currentTime = audioEl.currentTime;
+          timeCounter.textContent = `${formatTime(currentTime)} / ${formatTime(track.duration)}`;
+          const pct = track.duration > 0 ? Math.round((currentTime / track.duration) * 100) : 0;
+          waveWrap.setAttribute('aria-valuenow', String(pct));
+        }
+        drawWave(now);
+        requestAnimationFrame(animate);
+      }
+
+      // Button events (exact user mapping)
+      prevBtn.addEventListener('click', () => {
+        if (tracks.length === 0) {
+          showToast('NO TRACKS');
+          return;
+        }
+        if (currentTime > 3) {
+          seekToRatio(0);
+        } else {
+          selectTrack(currentIndex - 1, isPlaying);
+        }
+      });
+
+      playBtn.addEventListener('click', playTrack);
+      pauseBtn.addEventListener('click', pauseTrack);
+
+      nextBtn.addEventListener('click', () => {
+        if (tracks.length === 0) {
+          showToast('NO TRACKS');
+          return;
+        }
+        selectTrack(currentIndex + 1, isPlaying);
+      });
+
+      audioEl.addEventListener('ended', () => {
+        if (tracks.length > 0) {
+          selectTrack(currentIndex + 1, true);
+        }
+      });
+
+      // Waveform seeking
+      function pointerRatio(e) {
+        const rect = waveWrap.getBoundingClientRect();
+        return Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      }
+
+      waveWrap.addEventListener('pointerdown', e => {
+        if (!getCurrentTrack()) return;
+        isDraggingWave = true;
+        waveWrap.setPointerCapture(e.pointerId);
+        seekToRatio(pointerRatio(e));
+      });
+      waveWrap.addEventListener('pointermove', e => {
+        if (isDraggingWave) seekToRatio(pointerRatio(e));
+      });
+      waveWrap.addEventListener('pointerup', e => {
+        if (isDraggingWave) {
+          isDraggingWave = false;
+          try { waveWrap.releasePointerCapture(e.pointerId); } catch (_) {}
+        }
+      });
+      waveWrap.addEventListener('keydown', e => {
+        const track = getCurrentTrack();
+        if (!track) return;
+        if (e.key === 'ArrowRight') seekToRatio((currentTime + 5) / track.duration);
+        else if (e.key === 'ArrowLeft') seekToRatio((currentTime - 5) / track.duration);
+      });
+
+      // File upload & drag-drop
+      function handleFiles(fileList) {
+        const files = Array.from(fileList).filter(f => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|flac)$/i.test(f.name));
+        if (!files.length) {
+          showToast('MP3/WAV ONLY');
+          return;
+        }
+        const firstNew = tracks.length;
+        files.forEach((file, i) => {
+          const url = URL.createObjectURL(file);
+          const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').trim();
+          const newTrack = {
+            id: `local-${Date.now()}-${i}`,
+            title: cleanName || 'Untitled',
+            filename: file.name,
+            duration: 0,
+            seed: Math.floor(Math.random() * 9000) + 100,
+            url,
+            isLocal: true
+          };
+          const probe = new Audio(url);
+          probe.addEventListener('loadedmetadata', () => {
+            if (Number.isFinite(probe.duration) && probe.duration > 0) {
+              newTrack.duration = Math.floor(probe.duration);
+              renderPlaylist();
+              const cur = getCurrentTrack();
+              if (cur && cur.id === newTrack.id) updateScreenUI();
+            }
+          });
+          tracks.push(newTrack);
+        });
+        renderPlaylist();
+        selectTrack(firstNew, true);
+        showToast(`ADDED ${files.length}`);
+      }
+
+      addInlineBtn.addEventListener('click', () => audioInput.click());
+      audioInput.addEventListener('change', e => {
+        if (e.target.files && e.target.files.length) {
+          handleFiles(e.target.files);
+          audioInput.value = '';
+        }
+      });
+
+      ['dragenter', 'dragover'].forEach(ev => {
+        phoneScene.addEventListener(ev, e => {
+          e.preventDefault();
+          phoneScene.classList.add('drag-over');
+        });
+      });
+      ['dragleave', 'drop'].forEach(ev => {
+        phoneScene.addEventListener(ev, e => {
+          e.preventDefault();
+          phoneScene.classList.remove('drag-over');
+        });
+      });
+      phoneScene.addEventListener('drop', e => {
+        if (e.dataTransfer && e.dataTransfer.files.length) {
+          handleFiles(e.dataTransfer.files);
+        }
+      });
+
+      // Tactile Fidget Clicker Sound & Animation on Side Antenna
+      const antennaClicker = document.getElementById('antennaClicker');
+      let clickCtx = null;
+
+      function playClickerSound(isDown) {
+        try {
+          if (!clickCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            clickCtx = new AC();
+          }
+          if (clickCtx.state === 'suspended') clickCtx.resume();
+          const now = clickCtx.currentTime;
+
+          // Short crisp mechanical click burst
+          const bufferSize = Math.floor(clickCtx.sampleRate * (isDown ? 0.018 : 0.014));
+          const buffer = clickCtx.createBuffer(1, bufferSize, clickCtx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            const env = Math.pow(1 - i / bufferSize, isDown ? 2.6 : 3.2);
+            data[i] = (Math.random() * 2 - 1) * env;
+          }
+          const noise = clickCtx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = clickCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(isDown ? 2600 : 1750, now);
+          filter.Q.setValueAtTime(2.4, now);
+
+          const gain = clickCtx.createGain();
+          gain.gain.setValueAtTime(isDown ? 0.45 : 0.25, now);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(clickCtx.destination);
+          noise.start(now);
+
+          // Tiny plastic thock body tone
+          const osc = clickCtx.createOscillator();
+          const oscGain = clickCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(isDown ? 320 : 210, now);
+          osc.frequency.exponentialRampToValueAtTime(isDown ? 95 : 70, now + 0.025);
+          oscGain.gain.setValueAtTime(isDown ? 0.22 : 0.12, now);
+          oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+          osc.connect(oscGain);
+          oscGain.connect(clickCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.03);
+        } catch (_) {}
+      }
+
+      function spawnClickPop(clientY) {
+        const rect = antennaClicker.getBoundingClientRect();
+        const pop = document.createElement('span');
+        pop.className = 'click-pop';
+        pop.textContent = Math.random() > 0.5 ? 'CLICK' : 'TICK';
+        const offsetY = clientY ? Math.max(40, Math.min(rect.height - 40, clientY - rect.top)) : rect.height * 0.45;
+        pop.style.top = `${offsetY}px`;
+        antennaClicker.appendChild(pop);
+        pop.addEventListener('animationend', () => pop.remove());
+      }
+
+      if (antennaClicker) {
+        let isDown = false;
+        antennaClicker.addEventListener('pointerdown', e => {
+          isDown = true;
+          antennaClicker.classList.add('is-pressed');
+          playClickerSound(true);
+          spawnClickPop(e.clientY);
+        });
+        const releaseClicker = () => {
+          if (!isDown) return;
+          isDown = false;
+          antennaClicker.classList.remove('is-pressed');
+          playClickerSound(false);
+        };
+        antennaClicker.addEventListener('pointerup', releaseClicker);
+        antennaClicker.addEventListener('pointerleave', releaseClicker);
+        antennaClicker.addEventListener('pointercancel', releaseClicker);
+        antennaClicker.addEventListener('keydown', e => {
+          if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            antennaClicker.classList.add('is-pressed');
+            playClickerSound(true);
+            spawnClickPop();
+            setTimeout(() => {
+              antennaClicker.classList.remove('is-pressed');
+              playClickerSound(false);
+            }, 90);
+          }
+        });
+      }
+
+      window.addEventListener('resize', resizeWave);
+
+      // Probe durations for preloaded repository tracks
+      function probePresetDurations() {
+        tracks.forEach(track => {
+          if (track.duration > 0 || track.isLocal) return;
+          const probe = new Audio();
+          probe.preload = 'metadata';
+          probe.src = track.url;
+          probe.addEventListener('loadedmetadata', () => {
+            if (Number.isFinite(probe.duration) && probe.duration > 0) {
+              track.duration = Math.floor(probe.duration);
+              renderPlaylist();
+              const cur = getCurrentTrack();
+              if (cur && cur.id === track.id) updateScreenUI();
+            }
+          });
+        });
+      }
+
+      // Sync audioEl duration when playing/loading active track
+      audioEl.addEventListener('loadedmetadata', () => {
+        const cur = getCurrentTrack();
+        if (cur && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+          cur.duration = Math.floor(audioEl.duration);
+          updateScreenUI();
+          renderPlaylist();
+        }
+      });
+
+      // Boot
+      resizeWave();
+      if (tracks.length > 0) {
+        selectTrack(0, false);
+        probePresetDurations();
+      } else {
+        waveData = generateIdleWave();
+        updateScreenUI();
+        renderPlaylist();
+      }
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
